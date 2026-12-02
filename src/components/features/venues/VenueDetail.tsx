@@ -4,7 +4,6 @@ import {
   buildGoogleMapsPlaceUrl,
   formatDistance,
   formatDuration,
-  getFairnessLabel,
 } from '../../../utils/fairness';
 import { SketchBadge, SketchButton, SketchCard } from '../../ui';
 import './VenueDetail.css';
@@ -24,8 +23,10 @@ export function VenueDetail({
   onClose,
   onOpenShare,
 }: VenueDetailProps) {
-  const fairness = getFairnessLabel(venue.metrics.fairnessScore);
   const activeLegs = routes.length > 0 ? routes : venue.metrics.legs;
+  const avgDuration = Math.round(
+    venue.metrics.totalDurationSeconds / Math.max(1, activeLegs.length),
+  );
 
   return (
     <SketchCard tape="mint" padding="md" className="venue-detail">
@@ -33,8 +34,8 @@ export function VenueDetail({
         <div className="venue-detail__heading">
           <div className="venue-detail__badges">
             <SketchBadge tone="neutral">{venue.categoryLabel}</SketchBadge>
-            <SketchBadge tone={fairness.tone} mono>
-              Công bằng {venue.metrics.fairnessScore}/100
+            <SketchBadge tone="mint" mono>
+              Cách tâm {formatDistance(venue.metrics.distanceToMidpointMeters)}
             </SketchBadge>
             {typeof venue.rating === 'number' && (
               <SketchBadge tone="butter" mono>
@@ -79,9 +80,7 @@ export function VenueDetail({
       )}
 
       <div className="venue-detail__routes-head">
-        <span className="venue-detail__routes-title">
-          Quãng đường từng người ({fairness.label})
-        </span>
+        <span className="venue-detail__routes-title">Quãng đường & thời gian từng người</span>
         {isLoadingRoutes && (
           <span className="venue-detail__loading">
             <Loader2 size={12.5} className="venue-detail__spin" />
@@ -113,7 +112,7 @@ export function VenueDetail({
       </ul>
 
       <div className="venue-detail__summary u-mono">
-        <span>Tổng: {formatDuration(venue.metrics.totalDurationSeconds)}</span>
+        <span>Trung bình: {formatDuration(avgDuration)}/người</span>
         <span>Chênh lệch: {formatDuration(venue.metrics.spreadSeconds)}</span>
       </div>
 

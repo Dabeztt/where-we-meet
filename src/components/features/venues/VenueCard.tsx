@@ -1,10 +1,10 @@
+import { memo } from 'react';
 import { ExternalLink, MapPin, Star } from 'lucide-react';
 import type { Venue } from '../../../types';
 import {
   buildGoogleMapsPlaceUrl,
   formatDistance,
   formatDuration,
-  getFairnessLabel,
 } from '../../../utils/fairness';
 import { SketchBadge } from '../../ui';
 import { FairnessBars } from './FairnessBars';
@@ -19,7 +19,7 @@ export interface VenueCardProps {
   onHoverChange?: (venueId: string | null) => void;
 }
 
-export function VenueCard({
+export const VenueCard = memo(function VenueCard({
   venue,
   rank,
   selected,
@@ -27,7 +27,12 @@ export function VenueCard({
   onSelect,
   onHoverChange,
 }: VenueCardProps) {
-  const fairness = getFairnessLabel(venue.metrics.fairnessScore);
+  const legCount = Math.max(1, venue.metrics.legs.length);
+  const avgDuration = Math.round(venue.metrics.totalDurationSeconds / legCount);
+  const maxDistanceMeters = venue.metrics.legs.reduce(
+    (max, leg) => Math.max(max, leg.distanceMeters),
+    0,
+  );
 
   const classes = [
     'venue-card',
@@ -58,8 +63,8 @@ export function VenueCard({
           <h3 className="venue-card__title">{venue.name}</h3>
         </div>
 
-        <SketchBadge tone={fairness.tone} mono>
-          {venue.metrics.fairnessScore}/100
+        <SketchBadge tone="mint" mono>
+          {formatDistance(venue.metrics.distanceToMidpointMeters)}
         </SketchBadge>
       </div>
 
@@ -74,15 +79,14 @@ export function VenueCard({
         )}
 
         <span className="venue-card__spread u-mono">
-          Chênh {formatDuration(venue.metrics.spreadSeconds)}
+          TB {formatDuration(avgDuration)}
+          {maxDistanceMeters > 0 ? ` · xa nhất ${formatDistance(maxDistanceMeters)}` : ''}
         </span>
       </div>
 
       <p className="venue-card__address">
         <MapPin size={12.5} strokeWidth={2.2} className="venue-card__address-icon" />
-        <span>
-          {venue.address} — cách tâm {formatDistance(venue.metrics.distanceToMidpointMeters)}
-        </span>
+        <span>{venue.address}</span>
       </p>
 
       <div className="venue-card__bars">
@@ -91,7 +95,7 @@ export function VenueCard({
 
       <div className="venue-card__footer">
         <span className="venue-card__hint">
-          {selected ? 'Đang xem đường đi trên bản đồ' : 'Bấm để vẽ đường đi của cả nhóm'}
+          {selected ? 'Đang xem đường đi trên bản đồ' : 'Bấm để xem đường đi của cả nhóm'}
         </span>
 
         <a
@@ -107,4 +111,4 @@ export function VenueCard({
       </div>
     </article>
   );
-}
+});

@@ -27,7 +27,7 @@ export function TopBar({
               Where We Meet
             </SketchHighlighter>
           </h1>
-          <p className="top-bar__tagline">Tìm điểm hẹn ở giữa thật công bằng</p>
+          <p className="top-bar__tagline">Tìm quán cà phê, ăn uống ở giữa cho nhóm bạn</p>
         </div>
       </div>
 

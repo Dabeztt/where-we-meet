@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { Compass, MapPin } from 'lucide-react';
 import type { Participant, Venue } from '../../../types';
-import { formatDistance, formatDuration, getFairnessLabel } from '../../../utils/fairness';
+import { formatDistance, formatDuration } from '../../../utils/fairness';
 import './SketchMeetupCard.css';
 
 export interface SketchMeetupCardProps {
@@ -12,7 +12,11 @@ export interface SketchMeetupCardProps {
 export const SketchMeetupCard = forwardRef<HTMLDivElement, SketchMeetupCardProps>(
   function SketchMeetupCard({ venue, participants }, ref) {
     const validParticipants = participants.filter((p) => p.coords !== null);
-    const fairness = venue ? getFairnessLabel(venue.metrics.fairnessScore) : null;
+    const avgDuration = venue
+      ? Math.round(
+          venue.metrics.totalDurationSeconds / Math.max(1, venue.metrics.legs.length),
+        )
+      : 0;
 
     return (
       <div ref={ref} className="meetup-note">
@@ -23,9 +27,9 @@ export const SketchMeetupCard = forwardRef<HTMLDivElement, SketchMeetupCardProps
             <Compass size={14} strokeWidth={2.2} />
           </span>
           <span className="meetup-note__brand-name">WHERE WE MEET</span>
-          {venue && fairness && (
-            <span className={`meetup-note__score meetup-note__score--${fairness.tone} u-mono`}>
-              {venue.metrics.fairnessScore}/100
+          {venue && (
+            <span className="meetup-note__score meetup-note__score--mint u-mono">
+              Cách tâm {formatDistance(venue.metrics.distanceToMidpointMeters)}
             </span>
           )}
         </div>
@@ -61,8 +65,8 @@ export const SketchMeetupCard = forwardRef<HTMLDivElement, SketchMeetupCardProps
             </ul>
 
             <div className="meetup-note__footer u-mono">
-              <span>Chênh lệch tối đa: {formatDuration(venue.metrics.spreadSeconds)}</span>
-              <span>{fairness?.label}</span>
+              <span>Trung bình: {formatDuration(avgDuration)}/người</span>
+              <span>Chênh lệch: {formatDuration(venue.metrics.spreadSeconds)}</span>
             </div>
           </>
         ) : (

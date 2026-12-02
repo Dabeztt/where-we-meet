@@ -1,9 +1,12 @@
-import { AlertCircle, Coffee, ExternalLink, Info } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, ChevronDown, Coffee, ExternalLink, Info } from 'lucide-react';
 import type { Coordinates, Venue, VenueCategory } from '../../../types';
 import { buildGoogleMapsNearbyUrl } from '../../../utils/fairness';
-import { SketchBadge, SketchCard } from '../../ui';
+import { SketchBadge, SketchButton, SketchCard } from '../../ui';
 import { VenueCard } from './VenueCard';
 import './VenueList.css';
+
+const PAGE_SIZE = 20;
 
 export interface VenueListProps {
   venues: Venue[];
@@ -30,6 +33,16 @@ export function VenueList({
   onSelectVenue,
   onHoverVenue,
 }: VenueListProps) {
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+
+  // Reset pagination whenever category or midpoint changes
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [category, midpoint?.lat, midpoint?.lng]);
+
+  const slicedVenues = venues.slice(0, visibleLimit);
+  const remaining = venues.length - slicedVenues.length;
+
   return (
     <section className="venue-list" aria-label="Danh sách quán gợi ý">
       {errorMessage && (
@@ -87,7 +100,7 @@ export function VenueList({
           <h3 className="venue-list__empty-title">Sẵn sàng tìm quán ở giữa</h3>
           <p className="venue-list__empty-desc">
             Nhập ít nhất 2 địa chỉ hoặc chọn dữ liệu mẫu TP.HCM / Hà Nội ở trên, rồi bấm{' '}
-            <strong>Tìm quán ở giữa</strong> để xem danh sách quán công bằng nhất.
+            <strong>Tìm quán ở giữa</strong> để xem danh sách quán phù hợp quanh khu vực giữa nhóm.
           </p>
         </SketchCard>
       )}
@@ -114,9 +127,9 @@ export function VenueList({
         </SketchCard>
       )}
 
-      {!isLoading && venues.length > 0 && (
+      {!isLoading && slicedVenues.length > 0 && (
         <div className="venue-list__items">
-          {venues.map((venue, index) => (
+          {slicedVenues.map((venue, index) => (
             <VenueCard
               key={venue.id}
               venue={venue}
@@ -127,6 +140,19 @@ export function VenueList({
               onHoverChange={onHoverVenue}
             />
           ))}
+
+          {remaining > 0 && (
+            <SketchButton
+              variant="secondary"
+              size="md"
+              fullWidth
+              onClick={() => setVisibleLimit((prev) => prev + PAGE_SIZE)}
+              className="venue-list__more-btn"
+            >
+              <ChevronDown size={15} strokeWidth={2.2} />
+              <span>Xem thêm quán (còn {remaining})</span>
+            </SketchButton>
+          )}
         </div>
       )}
     </section>

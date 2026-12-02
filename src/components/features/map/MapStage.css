@@ -172,6 +172,14 @@
   background-color: var(--color-sky);
 }
 
+.map-pin--compact .map-pin__venue-num {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  font-size: 9.5px;
+  opacity: 0.88;
+}
+
 .map-pin--hovered {
   z-index: 7;
 }

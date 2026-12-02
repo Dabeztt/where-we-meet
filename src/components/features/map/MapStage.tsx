@@ -35,6 +35,9 @@ const FALLBACK_VOYAGER_STYLE: maplibregl.StyleSpecification = {
 
 const DEFAULT_CENTER: [number, number] = [106.7009, 10.7769];
 
+const VENUES_SOURCE_ID = 'wwm-venues-source';
+const VENUES_CIRCLE_LAYER_ID = 'wwm-venues-circle';
+
 export interface MapStageProps {
   participants: Participant[];
   midpoint: Coordinates | null;
@@ -68,17 +71,24 @@ export function MapStage({
 }: MapStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const memberMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const focusMarkerRef = useRef<maplibregl.Marker | null>(null);
   const fallbackUsedRef = useRef(false);
 
   const [theme, setTheme] = useState<MapTheme>('light');
   const [is3D, setIs3D] = useState(false);
   const [styleReadyVersion, setStyleReadyVersion] = useState(0);
+  const styleLoadedRef = useRef(false);
 
+  // Latest refs for native MapLibre click listeners (avoids re-binding listeners)
   const pickingRef = useRef<Participant | null>(pickingParticipant);
   pickingRef.current = pickingParticipant;
   const onPickCoordsRef = useRef(onPickMapCoords);
   onPickCoordsRef.current = onPickMapCoords;
+  const venuesRef = useRef<Venue[]>(venues);
+  venuesRef.current = venues;
+  const onSelectVenueRef = useRef(onSelectVenue);
+  onSelectVenueRef.current = onSelectVenue;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -96,22 +106,52 @@ export function MapStage({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
 
     map.on('style.load', () => {
+      styleLoadedRef.current = true;
       setStyleReadyVersion((v) => v + 1);
     });
 
     map.on('error', () => {
-      if (!fallbackUsedRef.current && !map.isStyleLoaded()) {
+      if (!fallbackUsedRef.current && !styleLoadedRef.current) {
         fallbackUsedRef.current = true;
         map.setStyle(FALLBACK_VOYAGER_STYLE);
       }
     });
 
     map.on('click', (event) => {
-      if (!pickingRef.current) return;
-      onPickCoordsRef.current({
-        lat: event.lngLat.lat,
-        lng: event.lngLat.lng,
-      });
+      if (pickingRef.current) {
+        onPickCoordsRef.current({
+          lat: event.lngLat.lat,
+          lng: event.lngLat.lng,
+        });
+        return;
+      }
+
+      // Hit-test GPU-rendered venue circles cleanly
+      if (map.getLayer(VENUES_CIRCLE_LAYER_ID)) {
+        const hits = map.queryRenderedFeatures(event.point, {
+          layers: [VENUES_CIRCLE_LAYER_ID],
+        });
+        const hitId = hits[0]?.properties?.id as string | undefined;
+        if (hitId) {
+          const found = venuesRef.current.find((v) => v.id === hitId);
+          if (found) {
+            onSelectVenueRef.current(found);
+          }
+        }
+      }
+    });
+
+    map.on('mousemove', (event) => {
+      if (pickingRef.current) {
+        map.getCanvas().style.cursor = 'crosshair';
+        return;
+      }
+      if (map.getLayer(VENUES_CIRCLE_LAYER_ID)) {
+        const hits = map.queryRenderedFeatures(event.point, {
+          layers: [VENUES_CIRCLE_LAYER_ID],
+        });
+        map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
+      }
     });
 
     mapRef.current = map;
@@ -123,8 +163,10 @@ export function MapStage({
 
     return () => {
       resizeObserver.disconnect();
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
+      memberMarkersRef.current.forEach((m) => m.remove());
+      memberMarkersRef.current = [];
+      focusMarkerRef.current?.remove();
+      focusMarkerRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -138,6 +180,7 @@ export function MapStage({
     }
     const map = mapRef.current;
     if (!map) return;
+    styleLoadedRef.current = false;
     map.setStyle(theme === 'light' ? OPENFREEMAP_LIBERTY_STYLE : CARTO_DARK_STYLE);
   }, [theme]);
 
@@ -169,7 +212,7 @@ export function MapStage({
       coordsList.push([midpoint.lng, midpoint.lat]);
     }
 
-    const selected = venues.find((v) => v.id === selectedVenueId);
+    const selected = venuesRef.current.find((v) => v.id === selectedVenueId);
     if (selected) {
       coordsList.push([selected.coords.lng, selected.coords.lat]);
     }
@@ -195,23 +238,21 @@ export function MapStage({
         right: 64,
       },
       maxZoom: 15.5,
-      duration: 650,
+      duration: 600,
     });
-  }, [participants, midpoint, venues, selectedVenueId]);
+  }, [participants, midpoint, selectedVenueId]);
 
   useEffect(() => {
     if (!midpoint && !selectedVenueId) return;
     fitAllPoints();
   }, [midpoint, selectedVenueId, fitAllPoints]);
 
+  // 1. GPU GeoJSON layers: Search radius ring + 2-layer static routes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !styleLoadedRef.current) return;
 
     const radiusSourceId = 'wwm-radius-source';
-    const radiusFillId = 'wwm-radius-fill';
-    const radiusLineId = 'wwm-radius-line';
-
     const radiusData: GeoJSON.FeatureCollection = {
       type: 'FeatureCollection',
       features: midpoint ? [createCircleGeoJson(midpoint, radiusMeters)] : [],
@@ -223,16 +264,16 @@ export function MapStage({
     } else {
       map.addSource(radiusSourceId, { type: 'geojson', data: radiusData });
       map.addLayer({
-        id: radiusFillId,
+        id: 'wwm-radius-fill',
         type: 'fill',
         source: radiusSourceId,
         paint: {
           'fill-color': '#ffe169',
-          'fill-opacity': 0.18,
+          'fill-opacity': 0.16,
         },
       });
       map.addLayer({
-        id: radiusLineId,
+        id: 'wwm-radius-line',
         type: 'line',
         source: radiusSourceId,
         paint: {
@@ -245,10 +286,6 @@ export function MapStage({
     }
 
     const routeSourceId = 'wwm-routes-source';
-    const routeCasingId = 'wwm-routes-casing';
-    const routeSolidId = 'wwm-routes-solid';
-    const routeDashedId = 'wwm-routes-dashed';
-
     const routeFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = activeRoutes
       .filter((leg) => leg.geometry.length >= 2)
       .map((leg) => ({
@@ -274,13 +311,10 @@ export function MapStage({
     } else {
       map.addSource(routeSourceId, { type: 'geojson', data: routeData });
       map.addLayer({
-        id: routeCasingId,
+        id: 'wwm-routes-casing',
         type: 'line',
         source: routeSourceId,
-        layout: {
-          'line-cap': 'round',
-          'line-join': 'round',
-        },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': '#ffffff',
           'line-width': 8,
@@ -288,14 +322,11 @@ export function MapStage({
         },
       });
       map.addLayer({
-        id: routeSolidId,
+        id: 'wwm-routes-solid',
         type: 'line',
         source: routeSourceId,
         filter: ['==', ['get', 'estimated'], 0],
-        layout: {
-          'line-cap': 'round',
-          'line-join': 'round',
-        },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
           'line-width': 4.5,
@@ -303,14 +334,11 @@ export function MapStage({
         },
       });
       map.addLayer({
-        id: routeDashedId,
+        id: 'wwm-routes-dashed',
         type: 'line',
         source: routeSourceId,
         filter: ['==', ['get', 'estimated'], 1],
-        layout: {
-          'line-cap': 'round',
-          'line-join': 'round',
-        },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['get', 'color'],
           'line-width': 3.5,
@@ -321,54 +349,64 @@ export function MapStage({
     }
   }, [midpoint, radiusMeters, activeRoutes, styleReadyVersion]);
 
+  // 2. GPU-accelerated Venue Pins (WebGL circle layer — handles 200+ venues at 60fps with ZERO DOM overhead)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !styleLoadedRef.current) return;
+
+    const categoryColorMap: Record<string, string> = {
+      cafe: '#ffe169', // butter
+      drinks: '#bde0fe', // sky
+      bar: '#dec9ff', // lavender
+      food: '#ffffff', // crisp white
+    };
+
+    const venueFeatures: GeoJSON.Feature<GeoJSON.Point>[] = venues.slice(0, 220).map((v, idx) => ({
+      type: 'Feature',
+      properties: {
+        id: v.id,
+        rank: idx + 1,
+        top: idx < 20 ? 1 : 0,
+        fillColor: categoryColorMap[v.category] ?? '#ffffff',
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [v.coords.lng, v.coords.lat],
+      },
+    }));
+
+    const venueGeoJson: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: venueFeatures,
+    };
+
+    const existing = map.getSource(VENUES_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+    if (existing) {
+      existing.setData(venueGeoJson);
+    } else {
+      map.addSource(VENUES_SOURCE_ID, { type: 'geojson', data: venueGeoJson });
+      map.addLayer({
+        id: VENUES_CIRCLE_LAYER_ID,
+        type: 'circle',
+        source: VENUES_SOURCE_ID,
+        paint: {
+          'circle-radius': ['case', ['==', ['get', 'top'], 1], 7.5, 5.5],
+          'circle-color': ['get', 'fillColor'],
+          'circle-stroke-color': '#2b2927',
+          'circle-stroke-width': 1.8,
+          'circle-opacity': 0.95,
+        },
+      });
+    }
+  }, [venues, styleReadyVersion]);
+
+  // 3. Lightweight HTML Markers ONLY for Participants (2-10) & Midpoint (1) — never touched on hover!
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
-    venues.slice(0, 40).forEach((venue, idx) => {
-      const isSelected = venue.id === selectedVenueId;
-      const isHovered = venue.id === hoveredVenueId;
-      const isShuffling = venue.id === highlightedVenueId;
-
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = [
-        'map-pin',
-        'map-pin--venue',
-        isSelected ? 'map-pin--selected' : '',
-        isHovered ? 'map-pin--hovered' : '',
-        isShuffling ? 'map-pin--shuffling' : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
-      el.setAttribute('aria-label', `${venue.name} - hạng ${idx + 1}`);
-      el.title = venue.name;
-
-      const num = document.createElement('span');
-      num.className = 'map-pin__venue-num';
-      num.textContent = String(idx + 1);
-      el.appendChild(num);
-
-      if (isSelected || isHovered) {
-        const label = document.createElement('span');
-        label.className = 'map-pin__venue-label';
-        label.textContent = venue.name;
-        el.appendChild(label);
-      }
-
-      el.addEventListener('click', (event) => {
-        event.stopPropagation();
-        onSelectVenue(venue);
-      });
-
-      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat([venue.coords.lng, venue.coords.lat])
-        .addTo(map);
-      markersRef.current.push(marker);
-    });
+    memberMarkersRef.current.forEach((m) => m.remove());
+    memberMarkersRef.current = [];
 
     if (midpoint) {
       const el = document.createElement('div');
@@ -380,7 +418,7 @@ export function MapStage({
       const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat([midpoint.lng, midpoint.lat])
         .addTo(map);
-      markersRef.current.push(marker);
+      memberMarkersRef.current.push(marker);
     }
 
     participants.forEach((person, idx) => {
@@ -404,17 +442,56 @@ export function MapStage({
       const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat([person.coords.lng, person.coords.lat])
         .addTo(map);
-      markersRef.current.push(marker);
+      memberMarkersRef.current.push(marker);
     });
-  }, [
-    participants,
-    midpoint,
-    venues,
-    selectedVenueId,
-    hoveredVenueId,
-    highlightedVenueId,
-    onSelectVenue,
-  ]);
+  }, [participants, midpoint]);
+
+  // 4. Single Active/Hovered/Shuffling Focus Pin (replaces tearing down 120 markers on every hover!)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    focusMarkerRef.current?.remove();
+    focusMarkerRef.current = null;
+
+    const focusId = highlightedVenueId ?? hoveredVenueId ?? selectedVenueId;
+    if (!focusId) return;
+
+    const idx = venues.findIndex((v) => v.id === focusId);
+    if (idx === -1) return;
+    const venue = venues[idx];
+
+    const isSelected = venue.id === selectedVenueId;
+    const isShuffling = venue.id === highlightedVenueId;
+
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = [
+      'map-pin',
+      'map-pin--venue',
+      isShuffling ? 'map-pin--shuffling' : isSelected ? 'map-pin--selected' : 'map-pin--hovered',
+    ].join(' ');
+    el.title = venue.name;
+
+    const num = document.createElement('span');
+    num.className = 'map-pin__venue-num';
+    num.textContent = String(idx + 1);
+    el.appendChild(num);
+
+    const label = document.createElement('span');
+    label.className = 'map-pin__venue-label';
+    label.textContent = venue.name;
+    el.appendChild(label);
+
+    el.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onSelectVenueRef.current(venue);
+    });
+
+    focusMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([venue.coords.lng, venue.coords.lat])
+      .addTo(map);
+  }, [venues, selectedVenueId, hoveredVenueId, highlightedVenueId]);
 
   const hasAnyPoint =
     Boolean(midpoint) || participants.some((p) => p.coords !== null);
