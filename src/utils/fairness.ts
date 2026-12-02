@@ -123,12 +123,7 @@ export function getFairnessLabel(score: number): {
   return { label: 'Hơi lệch nhẹ', tone: 'peach' };
 }
 
-export function buildGoogleMapsPlaceUrl(
-  name: string,
-  coords: Coordinates,
-  directUri?: string,
-): string {
-  if (directUri) return directUri;
+export function buildGoogleMapsPlaceUrl(name: string, coords: Coordinates): string {
   const query = encodeURIComponent(`${name} ${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`);
   return `https://www.google.com/maps/search/?api=1&query=${query}`;
 }

@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type {
-  DataSource,
   FilterState,
   MidpointResult,
   MidpointStrategy,
@@ -15,13 +14,10 @@ import {
   findOptimalMidpoint,
 } from '../services/routing';
 import { fetchTomTomVenues } from '../services/venuesTomTom';
-import { fetchGooglePlacesVenues } from '../services/venuesGoogle';
 import { buildVenueMetrics } from '../utils/fairness';
 
 export interface SearchOptions {
-  dataSource: DataSource;
   tomtomApiKey: string;
-  googleApiKey: string;
   preselectVenueId?: string | null;
 }
 
@@ -114,19 +110,10 @@ export function useMeetingSearch(filters: FilterState, participants: Participant
         return;
       }
 
-      const activeSource = options?.dataSource ?? 'tomtom';
       const tomtomKey = options?.tomtomApiKey?.trim() ?? '';
-      const googleKey = options?.googleApiKey?.trim() ?? '';
-
-      if (activeSource === 'tomtom' && !tomtomKey) {
+      if (!tomtomKey) {
         setErrorMessage(
           'Chưa có TomTom API Key. Vui lòng dán key vào file .env.local (VITE_TOMTOM_API_KEY) hoặc mở nút Cài đặt góc trên phải.',
-        );
-        return;
-      }
-      if (activeSource === 'google' && !googleKey) {
-        setErrorMessage(
-          'Chưa có Google Maps API Key. Vui lòng dán key vào file .env.local hoặc mở nút Cài đặt góc trên phải.',
         );
         return;
       }
@@ -140,8 +127,6 @@ export function useMeetingSearch(filters: FilterState, participants: Participant
       setActiveRoutes([]);
 
       try {
-        // Reuse cached midpoint if participants, strategy, and transport mode haven't changed
-        // (so switching category or radius never wastes Matrix API quota or jumps the map!)
         const midKey = buildMidpointKey(
           valid,
           activeFilters.midpointStrategy,
@@ -168,28 +153,17 @@ export function useMeetingSearch(filters: FilterState, participants: Participant
           setNoticeMessage(midResult.note);
         }
 
-        const fetched =
-          activeSource === 'google'
-            ? await fetchGooglePlacesVenues(
-                midResult.coords,
-                activeFilters.radiusMeters,
-                valid,
-                activeFilters.transportMode,
-                googleKey,
-                activeFilters.category,
-              )
-            : await fetchTomTomVenues(
-                midResult.coords,
-                activeFilters.radiusMeters,
-                valid,
-                activeFilters.transportMode,
-                tomtomKey,
-                activeFilters.category,
-              );
+        const fetched = await fetchTomTomVenues(
+          midResult.coords,
+          activeFilters.radiusMeters,
+          valid,
+          activeFilters.transportMode,
+          tomtomKey,
+          activeFilters.category,
+        );
 
         if (seq !== searchSequenceRef.current) return;
 
-        // Pre-sort by proximity to the midpoint so the most central venues appear and get road-enriched first
         const preSorted = [...fetched].sort(
           (a, b) => a.metrics.distanceToMidpointMeters - b.metrics.distanceToMidpointMeters,
         );
@@ -204,8 +178,6 @@ export function useMeetingSearch(filters: FilterState, participants: Participant
           }
         }
 
-        // Background road-time enrichment: merge carefully so we NEVER overwrite
-        // exact motorcycle routes of a venue the user already clicked!
         void enrichVenuesWithTableDurations(
           valid,
           preSorted,
@@ -227,7 +199,7 @@ export function useMeetingSearch(filters: FilterState, participants: Participant
         setErrorMessage(
           err instanceof Error
             ? err.message
-            : 'Đã xảy ra lỗi khi tìm quán quanh điểm hẹn. Vui lòng kiểm tra lại API Key.',
+            : 'Đã xảy ra lỗi khi tìm quán quanh điểm hẹn. Vui lòng kiểm tra lại TomTom API Key.',
         );
       } finally {
         if (seq === searchSequenceRef.current) {
@@ -238,7 +210,6 @@ export function useMeetingSearch(filters: FilterState, participants: Participant
     [filters, loadRoutesForVenue],
   );
 
-  // Keep participant display names & colors live-synced if user edits a member name
   const participantLookup = useMemo(() => {
     const map = new Map<string, { name: string; color: string }>();
     participants.forEach((p, idx) => {

@@ -1,4 +1,4 @@
-import { Clock, ExternalLink, Loader2, MapPin, Share2, Star, X } from 'lucide-react';
+import { Clock, ExternalLink, Loader2, MapPin, Share2, X } from 'lucide-react';
 import type { RouteLeg, Venue } from '../../../types';
 import {
   buildGoogleMapsPlaceUrl,
@@ -37,15 +37,6 @@ export function VenueDetail({
             <SketchBadge tone="mint" mono>
               Cách tâm {formatDistance(venue.metrics.distanceToMidpointMeters)}
             </SketchBadge>
-            {typeof venue.rating === 'number' && (
-              <SketchBadge tone="butter" mono>
-                <Star size={11} strokeWidth={2.3} fill="currentColor" />
-                <span>
-                  {venue.rating.toFixed(1)}
-                  {venue.userRatingsTotal ? ` (${venue.userRatingsTotal})` : ''}
-                </span>
-              </SketchBadge>
-            )}
           </div>
           <h3 className="venue-detail__title">{venue.name}</h3>
         </div>
@@ -66,16 +57,10 @@ export function VenueDetail({
         <span>{venue.address}</span>
       </p>
 
-      {(venue.openingHours || typeof venue.openNow === 'boolean') && (
+      {venue.openingHours && (
         <p className="venue-detail__hours">
           <Clock size={13.5} strokeWidth={2.2} className="venue-detail__icon" />
-          <span>
-            {typeof venue.openNow === 'boolean'
-              ? venue.openNow
-                ? 'Đang mở cửa'
-                : 'Hiện đang đóng cửa'
-              : venue.openingHours}
-          </span>
+          <span>{venue.openingHours}</span>
         </p>
       )}
 
@@ -118,7 +103,7 @@ export function VenueDetail({
 
       <div className="venue-detail__actions">
         <a
-          href={buildGoogleMapsPlaceUrl(venue.name, venue.coords, venue.googleMapsUri)}
+          href={buildGoogleMapsPlaceUrl(venue.name, venue.coords)}
           target="_blank"
           rel="noopener noreferrer"
           className="venue-detail__gmaps-btn"

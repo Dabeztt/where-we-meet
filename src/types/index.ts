@@ -26,7 +26,7 @@ export type MidpointStrategy = 'fair-route' | 'geometric';
 
 export type VenueSortBy = 'fairness' | 'total-time' | 'distance';
 
-export type DataSource = 'tomtom' | 'google';
+export type DataSource = 'tomtom';
 
 export interface FilterState {
   category: VenueCategory;
@@ -64,14 +64,10 @@ export interface Venue {
   address: string;
   coords: Coordinates;
   source: DataSource;
-  rating?: number;
-  userRatingsTotal?: number;
-  openNow?: boolean;
   openingHours?: string;
   cuisine?: string;
   website?: string;
   phone?: string;
-  googleMapsUri?: string;
   metrics: VenueMetrics;
 }
 

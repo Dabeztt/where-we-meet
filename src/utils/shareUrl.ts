@@ -154,14 +154,12 @@ export function buildShareSummaryText(
         `  - ${leg.participantName}: ${formatDuration(leg.durationSeconds)} (${formatDistance(leg.distanceMeters)})`,
       );
     }
-    lines.push(
-      `Google Maps: ${buildGoogleMapsPlaceUrl(selectedVenue.name, selectedVenue.coords, selectedVenue.googleMapsUri)}`,
-    );
+    lines.push(`Google Maps: ${buildGoogleMapsPlaceUrl(selectedVenue.name, selectedVenue.coords)}`);
   } else if (venues.length > 0) {
     lines.push('Top quán quanh điểm giữa:');
     venues.slice(0, 5).forEach((venue, index) => {
       lines.push(
-        `${index + 1}. ${venue.name} (cách tâm ${formatDistance(venue.metrics.distanceToMidpointMeters)}) | ${buildGoogleMapsPlaceUrl(venue.name, venue.coords, venue.googleMapsUri)}`,
+        `${index + 1}. ${venue.name} (cách tâm ${formatDistance(venue.metrics.distanceToMidpointMeters)}) | ${buildGoogleMapsPlaceUrl(venue.name, venue.coords)}`,
       );
     });
   }

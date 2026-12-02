@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ExternalLink, MapPin, Star } from 'lucide-react';
+import { ExternalLink, MapPin } from 'lucide-react';
 import type { Venue } from '../../../types';
 import {
   buildGoogleMapsPlaceUrl,
@@ -71,13 +71,6 @@ export const VenueCard = memo(function VenueCard({
       <div className="venue-card__meta">
         <SketchBadge tone="neutral">{venue.categoryLabel}</SketchBadge>
 
-        {typeof venue.rating === 'number' && (
-          <SketchBadge tone="butter" mono>
-            <Star size={11} strokeWidth={2.4} fill="currentColor" />
-            <span>{venue.rating.toFixed(1)}</span>
-          </SketchBadge>
-        )}
-
         <span className="venue-card__spread u-mono">
           TB {formatDuration(avgDuration)}
           {maxDistanceMeters > 0 ? ` · xa nhất ${formatDistance(maxDistanceMeters)}` : ''}
@@ -99,7 +92,7 @@ export const VenueCard = memo(function VenueCard({
         </span>
 
         <a
-          href={buildGoogleMapsPlaceUrl(venue.name, venue.coords, venue.googleMapsUri)}
+          href={buildGoogleMapsPlaceUrl(venue.name, venue.coords)}
           target="_blank"
           rel="noopener noreferrer"
           className="venue-card__gmaps"
