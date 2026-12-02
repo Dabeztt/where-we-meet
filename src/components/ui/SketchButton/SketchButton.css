@@ -1,0 +1,144 @@
+.sketch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--color-ink);
+  border: 2px solid var(--color-border-ink);
+  border-radius: var(--radius-sketch-sm);
+  box-shadow: var(--shadow-ink-xs);
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    transform 0.16s var(--ease-spring),
+    box-shadow 0.16s var(--ease-smooth),
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.sketch-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.sketch-btn:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0.5px 0.5px 0 var(--color-ink);
+}
+
+.sketch-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Variants */
+.sketch-btn--primary {
+  background-color: var(--color-butter);
+}
+
+.sketch-btn--primary:hover:not(:disabled) {
+  background-color: var(--color-butter-hover);
+}
+
+.sketch-btn--peach {
+  background-color: var(--color-peach-soft);
+}
+
+.sketch-btn--peach:hover:not(:disabled) {
+  background-color: var(--color-peach);
+}
+
+.sketch-btn--mint {
+  background-color: var(--color-mint);
+}
+
+.sketch-btn--sky {
+  background-color: var(--color-sky-soft);
+}
+
+.sketch-btn--sky:hover:not(:disabled) {
+  background-color: var(--color-sky);
+}
+
+.sketch-btn--lavender {
+  background-color: var(--color-lavender-soft);
+}
+
+.sketch-btn--lavender:hover:not(:disabled) {
+  background-color: var(--color-lavender);
+}
+
+.sketch-btn--secondary {
+  background-color: var(--color-surface);
+}
+
+.sketch-btn--secondary:hover:not(:disabled) {
+  background-color: var(--color-surface-warm);
+}
+
+.sketch-btn--ghost {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.sketch-btn--ghost:hover:not(:disabled) {
+  background-color: var(--color-surface-muted);
+  border-color: var(--color-border-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+.sketch-btn--ghost:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+
+.sketch-btn--active {
+  background-color: var(--color-butter);
+  border-color: var(--color-border-ink);
+  box-shadow: var(--shadow-ink-xs);
+}
+
+/* Sizes */
+.sketch-btn--sm {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+
+.sketch-btn--md {
+  height: 38px;
+  padding: 0 15px;
+  font-size: 13.5px;
+}
+
+.sketch-btn--lg {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 14.5px;
+  font-family: var(--font-sketch);
+  font-weight: 700;
+}
+
+.sketch-btn--icon.sketch-btn--sm {
+  width: 32px;
+  padding: 0;
+}
+
+.sketch-btn--icon.sketch-btn--md {
+  width: 38px;
+  padding: 0;
+}
+
+.sketch-btn--icon.sketch-btn--lg {
+  width: 44px;
+  padding: 0;
+}
+
+.sketch-btn--full {
+  width: 100%;
+}

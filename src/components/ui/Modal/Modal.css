@@ -1,0 +1,80 @@
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: rgba(43, 41, 39, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+.modal__dialog {
+  position: relative;
+  width: 100%;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-paper);
+  border: 2px solid var(--color-border-ink);
+  border-radius: var(--radius-sketch-lg);
+  box-shadow: 6px 6px 0 var(--color-ink);
+}
+
+.modal__dialog--sm {
+  max-width: 440px;
+}
+
+.modal__dialog--md {
+  max-width: 540px;
+}
+
+.modal__dialog--lg {
+  max-width: 680px;
+}
+
+.modal__tape {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.5deg);
+  width: 88px;
+  height: 22px;
+  background-color: rgba(255, 225, 105, 0.9);
+  border: 1px dashed rgba(43, 41, 39, 0.25);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  border-bottom: 1.5px dashed var(--color-border-soft);
+}
+
+.modal__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.modal__title {
+  font-family: var(--font-sketch);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.modal__subtitle {
+  font-size: 12.5px;
+  color: var(--color-ink-secondary);
+}
+
+.modal__content {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  overflow-y: auto;
+}

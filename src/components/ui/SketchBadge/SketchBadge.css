@@ -1,0 +1,42 @@
+.sketch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--color-ink);
+  border: 1.5px solid var(--color-border-ink);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.sketch-badge--mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sketch-badge--butter {
+  background-color: var(--color-butter);
+}
+
+.sketch-badge--mint {
+  background-color: var(--color-mint);
+}
+
+.sketch-badge--peach {
+  background-color: var(--color-peach-soft);
+}
+
+.sketch-badge--sky {
+  background-color: var(--color-sky-soft);
+}
+
+.sketch-badge--lavender {
+  background-color: var(--color-lavender-soft);
+}
+
+.sketch-badge--neutral {
+  background-color: var(--color-surface-warm);
+}

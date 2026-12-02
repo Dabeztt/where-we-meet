@@ -1,0 +1,77 @@
+:root {
+  /* Palette — Cream Notebook & Pastel Marker (Cute Sketchbook UI) */
+  --color-paper: #fffdf7;
+  --color-paper-dot: #e7dfd1;
+  --color-surface: #ffffff;
+  --color-surface-warm: #faf5e9;
+  --color-surface-muted: #f4eee1;
+
+  /* Ink & Borders */
+  --color-ink: #2b2927;
+  --color-ink-secondary: #68625a;
+  --color-ink-muted: #989085;
+  --color-border-soft: #e6decf;
+  --color-border-ink: #2b2927;
+
+  /* Pastel Accents */
+  --color-butter: #ffe169;
+  --color-butter-hover: #ffd43b;
+  --color-butter-soft: #fff5c4;
+
+  --color-peach: #ff9b85;
+  --color-peach-deep: #ff7b5f;
+  --color-peach-soft: #ffe5de;
+
+  --color-mint: #bcead5;
+  --color-mint-deep: #3d9970;
+  --color-mint-soft: #e7f8ef;
+
+  --color-sky: #bde0fe;
+  --color-sky-deep: #2f7ec7;
+  --color-sky-soft: #e8f4ff;
+
+  --color-lavender: #dec9ff;
+  --color-lavender-deep: #7b55c7;
+  --color-lavender-soft: #f3ebff;
+
+  --color-danger: #e25555;
+  --color-danger-soft: #fdeaea;
+
+  /* Typography */
+  --font-sketch: 'Mali', 'Be Vietnam Pro', cursive, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Organic Sketch Radii */
+  --radius-sketch-sm: 12px 14px 13px 15px / 14px 12px 15px 13px;
+  --radius-sketch-md: 18px 22px 19px 21px / 21px 18px 22px 19px;
+  --radius-sketch-lg: 24px 28px 26px 22px / 22px 26px 24px 28px;
+  --radius-pill: 999px;
+
+  /* Tactile Sketch Shadows */
+  --shadow-ink-xs: 2px 2px 0 var(--color-ink);
+  --shadow-ink-sm: 3px 3px 0 var(--color-ink);
+  --shadow-ink-md: 4px 4px 0 var(--color-ink);
+  --shadow-paper-sm: 3px 3px 0 #e5dccb;
+  --shadow-paper-md: 5px 5px 0 #e5dccb;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Transitions */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Z-index layers */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-map-controls: 30;
+  --z-dropdown: 50;
+  --z-modal: 100;
+}

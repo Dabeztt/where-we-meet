@@ -1,0 +1,87 @@
+.sketch-card {
+  position: relative;
+  background-color: var(--color-surface);
+  border: 2px solid var(--color-border-ink);
+  border-radius: var(--radius-sketch-md);
+  box-shadow: var(--shadow-paper-sm);
+  transition: transform 0.2s var(--ease-spring), box-shadow 0.2s var(--ease-smooth);
+}
+
+.sketch-card--warm {
+  background-color: var(--color-surface-warm);
+}
+
+.sketch-card--flat {
+  box-shadow: none;
+  border-color: var(--color-border-soft);
+}
+
+.sketch-card--rough {
+  border-color: transparent;
+}
+
+.sketch-card--pad-none .sketch-card__body {
+  padding: 0;
+}
+
+.sketch-card--pad-sm .sketch-card__body {
+  padding: var(--space-3);
+}
+
+.sketch-card--pad-md .sketch-card__body {
+  padding: var(--space-4);
+}
+
+.sketch-card--pad-lg .sketch-card__body {
+  padding: var(--space-5);
+}
+
+.sketch-card__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+
+.sketch-card__body {
+  position: relative;
+  z-index: 1;
+}
+
+.sketch-card__tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 78px;
+  height: 20px;
+  z-index: 3;
+  border-radius: 3px;
+  opacity: 0.9;
+  border: 1px dashed rgba(43, 41, 39, 0.24);
+  box-shadow: 0 2px 4px rgba(43, 41, 39, 0.08);
+  pointer-events: none;
+}
+
+.sketch-card__tape--butter {
+  background-color: rgba(255, 225, 105, 0.85);
+}
+
+.sketch-card__tape--peach {
+  background-color: rgba(255, 155, 133, 0.82);
+}
+
+.sketch-card__tape--mint {
+  background-color: rgba(188, 234, 213, 0.88);
+}
+
+.sketch-card__tape--sky {
+  background-color: rgba(189, 224, 254, 0.88);
+}
+
+.sketch-card__tape--lavender {
+  background-color: rgba(222, 201, 255, 0.86);
+}

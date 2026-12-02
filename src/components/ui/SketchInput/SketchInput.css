@@ -1,0 +1,51 @@
+.sketch-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  background-color: var(--color-surface);
+  border: 1.8px solid var(--color-border-ink);
+  border-radius: var(--radius-sketch-sm);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.sketch-input:focus-within {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px var(--color-butter-soft), 2px 2px 0 var(--color-ink);
+}
+
+.sketch-input--compact {
+  min-height: 34px;
+  padding: 0 8px;
+}
+
+.sketch-input--invalid {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-soft);
+}
+
+.sketch-input__field {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--color-ink);
+}
+
+.sketch-input__field::placeholder {
+  color: var(--color-ink-muted);
+}
+
+.sketch-input__slot {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--color-ink-secondary);
+}

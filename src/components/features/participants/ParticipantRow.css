@@ -1,0 +1,94 @@
+.participant-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  background-color: var(--color-paper);
+  border: 1.6px solid var(--color-border-soft);
+  border-radius: var(--radius-sketch-sm);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.participant-row:focus-within {
+  border-color: var(--color-border-ink);
+  background-color: var(--color-surface);
+}
+
+.participant-row--picking {
+  border-color: var(--color-border-ink);
+  border-style: dashed;
+  background-color: var(--color-butter-soft);
+}
+
+.participant-row__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.participant-row__marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  border: 1.8px solid var(--color-border-ink);
+  border-radius: 50%;
+  box-shadow: 1.5px 1.5px 0 var(--color-ink);
+}
+
+.participant-row__name {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-sketch);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.participant-row__name:hover,
+.participant-row__name:focus {
+  background-color: var(--color-surface-muted);
+}
+
+.participant-row__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.participant-row__input-wrap {
+  position: relative;
+}
+
+.participant-row__verified {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--color-mint);
+  border: 1.5px solid var(--color-border-ink);
+  color: var(--color-ink);
+}
+
+.participant-row__spin {
+  animation: row-spin 0.9s linear infinite;
+}
+
+@keyframes row-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
