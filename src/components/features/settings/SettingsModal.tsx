@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Database, KeyRound, ShieldCheck } from 'lucide-react';
+import { Compass, KeyRound, ShieldCheck } from 'lucide-react';
 import type { DataSource } from '../../../types';
 import { Modal, SketchButton, SketchInput } from '../../ui';
 import './SettingsModal.css';
@@ -8,24 +8,25 @@ export interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   dataSource: DataSource;
+  tomtomApiKey: string;
   googleApiKey: string;
-  onSave: (nextSource: DataSource, nextApiKey: string) => void;
+  onSave: (nextSource: DataSource, nextTomTomKey: string, nextGoogleKey: string) => void;
 }
 
 export function SettingsModal({
   open,
   onClose,
   dataSource,
+  tomtomApiKey,
   googleApiKey,
   onSave,
 }: SettingsModalProps) {
   const [draftSource, setDraftSource] = useState<DataSource>(dataSource);
-  const [draftKey, setDraftKey] = useState(googleApiKey);
+  const [draftTomTomKey, setDraftTomTomKey] = useState(tomtomApiKey);
+  const [draftGoogleKey, setDraftGoogleKey] = useState(googleApiKey);
 
   const handleSave = () => {
-    const effectiveSource: DataSource =
-      draftSource === 'google' && draftKey.trim().length > 0 ? 'google' : 'osm';
-    onSave(effectiveSource, draftKey.trim());
+    onSave(draftSource, draftTomTomKey.trim(), draftGoogleKey.trim());
     onClose();
   };
 
@@ -34,7 +35,7 @@ export function SettingsModal({
       open={open}
       onClose={onClose}
       title="Nguồn dữ liệu địa điểm"
-      subtitle="Mặc định dùng OpenStreetMap miễn phí 100%, hoặc bật Google Places nếu bạn có API Key."
+      subtitle="Mặc định dùng TomTom Search API (miễn phí 2,500 lượt/ngày, không cần thẻ) hoặc Google Places API."
       width="sm"
     >
       <div className="settings-modal">
@@ -42,17 +43,17 @@ export function SettingsModal({
           <button
             type="button"
             className={`settings-modal__option ${
-              draftSource === 'osm' ? 'settings-modal__option--active' : ''
+              draftSource === 'tomtom' ? 'settings-modal__option--active' : ''
             }`}
-            onClick={() => setDraftSource('osm')}
+            onClick={() => setDraftSource('tomtom')}
           >
             <div className="settings-modal__option-head">
-              <Database size={16} strokeWidth={2.2} />
-              <strong>OpenStreetMap / Overpass (Miễn phí)</strong>
+              <Compass size={16} strokeWidth={2.2} />
+              <strong>TomTom Search API (Mặc định — Free)</strong>
             </div>
             <p className="settings-modal__option-desc">
-              Chạy ngay không cần API Key, không giới hạn thẻ thanh toán, kèm nút mở nhanh từng
-              quán trên Google Maps.
+              Dữ liệu quán xá thương mại phong phú tại Việt Nam (tới 100 quán/lần tìm), miễn phí
+              2,500 lượt/ngày, không cần gắn thẻ thanh toán.
             </p>
           </button>
 
@@ -68,11 +69,33 @@ export function SettingsModal({
               <strong>Google Maps Places API (Tùy chọn)</strong>
             </div>
             <p className="settings-modal__option-desc">
-              Bổ sung số sao đánh giá, lượt bình luận và trạng thái đang mở cửa trực tiếp từ Google
-              Maps.
+              Bổ sung số sao đánh giá và lượt bình luận trực tiếp từ Google Maps (cần bật Billing).
             </p>
           </button>
         </div>
+
+        {draftSource === 'tomtom' && (
+          <div className="settings-modal__key-box">
+            <label className="settings-modal__label" htmlFor="wwm-tomtom-key">
+              TomTom API Key (đã bật Search API)
+            </label>
+            <SketchInput
+              id="wwm-tomtom-key"
+              type="password"
+              value={draftTomTomKey}
+              onChange={(e) => setDraftTomTomKey(e.target.value)}
+              placeholder="Dán TomTom API Key của bạn..."
+              autoComplete="off"
+            />
+            <p className="settings-modal__privacy">
+              <ShieldCheck size={14} strokeWidth={2.2} />
+              <span>
+                Key chỉ lưu cục bộ trong trình duyệt (hoặc dán vào{' '}
+                <code>VITE_TOMTOM_API_KEY</code> trong file <code>.env.local</code>).
+              </span>
+            </p>
+          </div>
+        )}
 
         {draftSource === 'google' && (
           <div className="settings-modal__key-box">
@@ -82,8 +105,8 @@ export function SettingsModal({
             <SketchInput
               id="wwm-google-key"
               type="password"
-              value={draftKey}
-              onChange={(e) => setDraftKey(e.target.value)}
+              value={draftGoogleKey}
+              onChange={(e) => setDraftGoogleKey(e.target.value)}
               placeholder="AIzaSy..."
               autoComplete="off"
             />

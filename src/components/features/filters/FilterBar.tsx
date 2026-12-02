@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Bike,
+  Car,
   Coffee,
   Compass,
   CupSoda,
@@ -117,17 +118,27 @@ export function FilterBar({
       {showAdvanced && (
         <div className="filter-bar__advanced">
           <div className="filter-bar__group">
-            <span className="filter-bar__label">Phương tiện ước tính</span>
+            <span className="filter-bar__label">Phương tiện (đường 1 chiều & né đường cấm)</span>
             <div className="filter-bar__segment">
               <button
                 type="button"
                 className={`filter-bar__seg-btn ${
-                  filters.transportMode === 'driving' ? 'filter-bar__seg-btn--active' : ''
+                  filters.transportMode === 'motorcycle' ? 'filter-bar__seg-btn--active' : ''
                 }`}
-                onClick={() => onChangeTransport('driving')}
+                onClick={() => onChangeTransport('motorcycle')}
               >
                 <Bike size={13} strokeWidth={2.2} />
-                <span>Xe máy / Ô tô</span>
+                <span>Xe máy</span>
+              </button>
+              <button
+                type="button"
+                className={`filter-bar__seg-btn ${
+                  filters.transportMode === 'car' ? 'filter-bar__seg-btn--active' : ''
+                }`}
+                onClick={() => onChangeTransport('car')}
+              >
+                <Car size={13} strokeWidth={2.2} />
+                <span>Ô tô</span>
               </button>
               <button
                 type="button"
@@ -179,9 +190,9 @@ export function FilterBar({
               value={filters.sortBy}
               onChange={(e) => onChangeSort(e.target.value as VenueSortBy)}
             >
-              <option value="fairness">Công bằng nhất</option>
-              <option value="total-time">Tổng thời gian ngắn nhất</option>
               <option value="distance">Gần điểm giữa nhất</option>
+              <option value="total-time">Tổng thời gian ngắn nhất</option>
+              <option value="fairness">Thời gian đi đều nhau nhất</option>
             </select>
           </label>
 
@@ -190,7 +201,7 @@ export function FilterBar({
             size="sm"
             onClick={onShuffle}
             disabled={isShuffling}
-            title="Chọn ngẫu nhiên 1 quán trong Top 6 công bằng nhất"
+            title="Chọn ngẫu nhiên 1 quán trong Top 6 gợi ý"
           >
             <Shuffle size={14} strokeWidth={2.2} />
             <span>{isShuffling ? 'Đang chọn...' : 'Chọn ngẫu nhiên'}</span>

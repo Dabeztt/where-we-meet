@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import type { AddressSuggestion, Coordinates } from '../types';
 import { searchAddress } from '../services/geocoding';
 
-export function useAddressSearch(query: string, enabled: boolean, bias: Coordinates | null) {
+export function useAddressSearch(
+  query: string,
+  enabled: boolean,
+  bias: Coordinates | null,
+  tomtomApiKey?: string,
+) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
@@ -18,7 +23,7 @@ export function useAddressSearch(query: string, enabled: boolean, bias: Coordina
 
     const timer = window.setTimeout(async () => {
       try {
-        const results = await searchAddress(query, bias, controller.signal);
+        const results = await searchAddress(query, bias, controller.signal, tomtomApiKey);
         setSuggestions(results);
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
@@ -35,7 +40,7 @@ export function useAddressSearch(query: string, enabled: boolean, bias: Coordina
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, enabled, bias]);
+  }, [query, enabled, bias, tomtomApiKey]);
 
   return { suggestions, isSearching, setSuggestions };
 }

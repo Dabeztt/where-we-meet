@@ -13,6 +13,7 @@ export interface ParticipantRowProps {
   canRemove: boolean;
   isPickingOnMap: boolean;
   searchBias: Coordinates | null;
+  tomtomApiKey?: string;
   onUpdateName: (id: string, name: string) => void;
   onUpdateAddressText: (id: string, address: string) => void;
   onSelectLocation: (id: string, address: string, coords: Coordinates) => void;
@@ -26,6 +27,7 @@ export function ParticipantRow({
   canRemove,
   isPickingOnMap,
   searchBias,
+  tomtomApiKey,
   onUpdateName,
   onUpdateAddressText,
   onSelectLocation,
@@ -41,6 +43,7 @@ export function ParticipantRow({
     participant.address,
     shouldSearch,
     searchBias,
+    tomtomApiKey,
   );
 
   const showDropdown = shouldSearch && participant.address.trim().length >= 2;
@@ -79,7 +82,7 @@ export function ParticipantRow({
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         };
-        const label = await reverseGeocode(coords);
+        const label = await reverseGeocode(coords, tomtomApiKey);
         onSelectLocation(participant.id, label, coords);
         setIsLocating(false);
       },

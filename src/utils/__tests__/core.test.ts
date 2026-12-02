@@ -5,6 +5,7 @@ import {
   generateCandidateGrid,
   geometricMedian,
   haversineMeters,
+  minimaxCenter,
 } from '../geo';
 import { computeFairnessScore, formatDistance, formatDuration } from '../fairness';
 import { buildShareSummaryText, decodeShareState, encodeShareState } from '../shareUrl';
@@ -33,6 +34,20 @@ describe('geo utilities', () => {
     expect(centroid.lat).toBeCloseTo(10.8, 3);
   });
 
+  it('places minimaxCenter fairly halfway between a cluster of 3 and 1 far participant', () => {
+    const skewedGroup = [
+      { lat: 10.77, lng: 106.70 },
+      { lat: 10.771, lng: 106.701 },
+      { lat: 10.769, lng: 106.699 },
+      { lat: 10.86, lng: 106.70 }, // ~10km north
+    ];
+    const center = minimaxCenter(skewedGroup);
+    const dCluster = haversineMeters(center, skewedGroup[0]);
+    const dFar = haversineMeters(center, skewedGroup[3]);
+    // Both the cluster and the far participant should travel ~equal distance (~5km)
+    expect(Math.abs(dCluster - dFar)).toBeLessThan(200);
+  });
+
   it('generates candidate grid and valid GeoJSON search circle', () => {
     const pts = [
       { lat: 10.73, lng: 106.72 },
@@ -59,6 +74,12 @@ describe('fairness utilities', () => {
     const skewed = computeFairnessScore([180, 240, 1800, 1900]);
     expect(balanced).toBeGreaterThan(80);
     expect(skewed).toBeLessThan(55);
+  });
+
+  it('penalizes distance skew even when travel durations look similar', () => {
+    const evenDist = computeFairnessScore([900, 960, 930, 900], [5000, 5200, 5100, 4900]);
+    const skewedDist = computeFairnessScore([900, 960, 930, 900], [9500, 5000, 4800, 2000]);
+    expect(evenDist).toBeGreaterThan(skewedDist + 10);
   });
 
   it('formats Vietnamese distance and duration cleanly', () => {
@@ -91,7 +112,7 @@ describe('shareUrl utilities', () => {
     const filters: FilterState = {
       category: 'cafe',
       radiusMeters: 2000,
-      transportMode: 'driving',
+      transportMode: 'motorcycle',
       midpointStrategy: 'fair-route',
       sortBy: 'fairness',
     };

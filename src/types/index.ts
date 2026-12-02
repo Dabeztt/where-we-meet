@@ -20,13 +20,13 @@ export interface AddressSuggestion {
 
 export type VenueCategory = 'all' | 'cafe' | 'food' | 'drinks' | 'bar';
 
-export type TransportMode = 'driving' | 'foot';
+export type TransportMode = 'motorcycle' | 'car' | 'foot';
 
 export type MidpointStrategy = 'fair-route' | 'geometric';
 
 export type VenueSortBy = 'fairness' | 'total-time' | 'distance';
 
-export type DataSource = 'osm' | 'google';
+export type DataSource = 'tomtom' | 'google';
 
 export interface FilterState {
   category: VenueCategory;
@@ -78,6 +78,7 @@ export interface Venue {
 export interface MidpointResult {
   coords: Coordinates;
   strategyUsed: MidpointStrategy;
+  routingEngine?: 'tomtom' | 'osrm' | 'geometric';
   note?: string;
 }
 

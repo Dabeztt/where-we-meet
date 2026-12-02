@@ -23,11 +23,11 @@ export function haversineMeters(a: Coordinates, b: Coordinates): number {
 }
 
 /**
- * Simple arithmetic mean of coordinates (fast starting estimate).
+ * Simple arithmetic mean of coordinates.
  */
 export function arithmeticCentroid(points: Coordinates[]): Coordinates {
   if (points.length === 0) {
-    return { lat: 10.7769, lng: 106.7009 }; // Ho Chi Minh City center default
+    return { lat: 10.7769, lng: 106.7009 };
   }
   const sum = points.reduce(
     (acc, p) => ({ lat: acc.lat + p.lat, lng: acc.lng + p.lng }),
@@ -40,20 +40,12 @@ export function arithmeticCentroid(points: Coordinates[]): Coordinates {
 }
 
 /**
- * Geometric Median via Weiszfeld's iterative algorithm.
- * Minimizes sum of distances to all participants and is more robust
- * against a single far-away outlier than a plain centroid.
+ * Geometric Median via Weiszfeld's iterative algorithm (minimizes total sum of distances).
  */
 export function geometricMedian(points: Coordinates[], maxIterations = 40): Coordinates {
-  if (points.length === 0) {
-    return { lat: 10.7769, lng: 106.7009 };
-  }
-  if (points.length === 1) {
-    return { ...points[0] };
-  }
-  if (points.length === 2) {
-    return arithmeticCentroid(points);
-  }
+  if (points.length === 0) return { lat: 10.7769, lng: 106.7009 };
+  if (points.length === 1) return { ...points[0] };
+  if (points.length === 2) return arithmeticCentroid(points);
 
   let current = arithmeticCentroid(points);
   const epsilon = 1e-6;
@@ -65,10 +57,7 @@ export function geometricMedian(points: Coordinates[], maxIterations = 40): Coor
 
     for (const p of points) {
       const dist = haversineMeters(current, p);
-      if (dist < 1) {
-        // Current point coincides with a participant; stop gently
-        return current;
-      }
+      if (dist < 1) return current;
       const weight = 1 / dist;
       weightedLat += p.lat * weight;
       weightedLng += p.lng * weight;
@@ -90,45 +79,173 @@ export function geometricMedian(points: Coordinates[], maxIterations = 40): Coor
   return current;
 }
 
+interface Point2D {
+  x: number;
+  y: number;
+}
+
+interface Circle2D {
+  x: number;
+  y: number;
+  r: number;
+}
+
+function dist2D(a: Point2D, b: Point2D): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function circleFromTwoPoints(a: Point2D, b: Point2D): Circle2D {
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    r: dist2D(a, b) / 2,
+  };
+}
+
+function circleFromThreePoints(a: Point2D, b: Point2D, c: Point2D): Circle2D | null {
+  const ax = a.x;
+  const ay = a.y;
+  const bx = b.x;
+  const by = b.y;
+  const cx = c.x;
+  const cy = c.y;
+
+  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  if (Math.abs(d) < 1e-9) return null;
+
+  const aSq = ax * ax + ay * ay;
+  const bSq = bx * bx + by * by;
+  const cSq = cx * cx + cy * cy;
+
+  const ux = (aSq * (by - cy) + bSq * (cy - ay) + cSq * (ay - by)) / d;
+  const uy = (aSq * (cx - bx) + bSq * (ax - cx) + cSq * (bx - ax)) / d;
+
+  return {
+    x: ux,
+    y: uy,
+    r: Math.hypot(ux - ax, uy - ay),
+  };
+}
+
+function enclosesAll(circle: Circle2D, pts: Point2D[]): boolean {
+  const tol = 1e-4;
+  return pts.every((p) => Math.hypot(p.x - circle.x, p.y - circle.y) <= circle.r + tol);
+}
+
 /**
- * Generates candidate meeting points around the geometric median so OSRM Table API
- * can evaluate real travel times (handling rivers, bridges, highways, one-way grids).
+ * Exact Minimax Center (Smallest Enclosing Circle center in local projected meters).
+ * Minimizes the maximum distance any single participant has to travel — ensuring true
+ * individual fairness even when 2-3 people are clustered together and 1 person is far away.
  */
-export function generateCandidateGrid(points: Coordinates[]): Coordinates[] {
-  const median = geometricMedian(points);
+export function minimaxCenter(points: Coordinates[]): Coordinates {
+  if (points.length === 0) return { lat: 10.7769, lng: 106.7009 };
+  if (points.length === 1) return { ...points[0] };
+  if (points.length === 2) return arithmeticCentroid(points);
+
+  const origin = arithmeticCentroid(points);
+  const metersPerLat = 111320;
+  const metersPerLng = 111320 * Math.cos(toRadians(origin.lat));
+
+  const projected: Point2D[] = points.map((p) => ({
+    x: (p.lng - origin.lng) * metersPerLng,
+    y: (p.lat - origin.lat) * metersPerLat,
+  }));
+
+  let best: Circle2D | null = null;
+
+  // Check all 2-point diameter circles
+  for (let i = 0; i < projected.length; i++) {
+    for (let j = i + 1; j < projected.length; j++) {
+      const candidate = circleFromTwoPoints(projected[i], projected[j]);
+      if ((!best || candidate.r < best.r) && enclosesAll(candidate, projected)) {
+        best = candidate;
+      }
+    }
+  }
+
+  // Check all 3-point circumcircles
+  for (let i = 0; i < projected.length; i++) {
+    for (let j = i + 1; j < projected.length; j++) {
+      for (let k = j + 1; k < projected.length; k++) {
+        const candidate = circleFromThreePoints(projected[i], projected[j], projected[k]);
+        if (candidate && (!best || candidate.r < best.r) && enclosesAll(candidate, projected)) {
+          best = candidate;
+        }
+      }
+    }
+  }
+
+  if (!best) return origin;
+
+  return {
+    lat: origin.lat + best.y / metersPerLat,
+    lng: origin.lng + best.x / metersPerLng,
+  };
+}
+
+/**
+ * Generates an evenly spaced grid inside the bounding box of all participants
+ * (plus Minimax Center & Centroid) so TomTom Matrix v2 / OSRM evaluates real road
+ * distances and travel times across the entire central region — not just around one dot.
+ */
+export function generateCandidateGrid(points: Coordinates[], maxCandidates = 25): Coordinates[] {
+  const minimax = minimaxCenter(points);
   const centroid = arithmeticCentroid(points);
 
-  // Average spread from median to participants
-  const avgRadius =
-    points.reduce((sum, p) => sum + haversineMeters(median, p), 0) / Math.max(1, points.length);
+  if (points.length < 2) return [minimax];
 
-  // Clamp candidate search ring between 400m and 2800m
-  const ringOffsetMeters = Math.min(2800, Math.max(400, avgRadius * 0.28));
-  const latDegPerMeter = 1 / 111320;
-  const lngDegPerMeter = 1 / (111320 * Math.cos(toRadians(median.lat)));
+  const minLat = Math.min(...points.map((p) => p.lat));
+  const maxLat = Math.max(...points.map((p) => p.lat));
+  const minLng = Math.min(...points.map((p) => p.lng));
+  const maxLng = Math.max(...points.map((p) => p.lng));
 
-  const candidates: Coordinates[] = [median];
+  const latSpan = maxLat - minLat;
+  const lngSpan = maxLng - minLng;
 
-  if (haversineMeters(median, centroid) > 120) {
+  const candidates: Coordinates[] = [minimax];
+  if (haversineMeters(minimax, centroid) > 100) {
     candidates.push(centroid);
   }
 
-  // 8 compass directions around the median
-  const bearings = [0, 45, 90, 135, 180, 225, 270, 315];
-  for (const deg of bearings) {
-    const rad = toRadians(deg);
-    candidates.push({
-      lat: median.lat + Math.cos(rad) * ringOffsetMeters * latDegPerMeter,
-      lng: median.lng + Math.sin(rad) * ringOffsetMeters * lngDegPerMeter,
-    });
+  // If points are nearly collinear (e.g. 2 people or along 1 road), sample along the segment + perpendiculars
+  if (latSpan < 0.002 || lngSpan < 0.002) {
+    const maxRadius = Math.max(...points.map((p) => haversineMeters(minimax, p)), 400);
+    const offset = Math.min(2000, Math.max(300, maxRadius * 0.28));
+    const latDeg = offset / 111320;
+    const lngDeg = offset / (111320 * Math.cos(toRadians(minimax.lat)));
+    for (const deg of [0, 45, 90, 135, 180, 225, 270, 315]) {
+      const rad = toRadians(deg);
+      candidates.push({
+        lat: minimax.lat + Math.cos(rad) * latDeg,
+        lng: minimax.lng + Math.sin(rad) * lngDeg,
+      });
+    }
+    return candidates.slice(0, maxCandidates);
   }
 
-  return candidates;
+  // Choose grid resolution that fits inside maxCandidates (e.g. 4x5 or 4x4 + minimax/centroid <= 25)
+  const remaining = Math.max(4, maxCandidates - candidates.length);
+  const side = Math.min(5, Math.max(2, Math.floor(Math.sqrt(remaining))));
+
+  for (let r = 1; r <= side; r++) {
+    for (let c = 1; c <= side; c++) {
+      const pt: Coordinates = {
+        lat: minLat + (latSpan * r) / (side + 1),
+        lng: minLng + (lngSpan * c) / (side + 1),
+      };
+      if (candidates.every((existing) => haversineMeters(existing, pt) > 150)) {
+        candidates.push(pt);
+      }
+      if (candidates.length >= maxCandidates) break;
+    }
+    if (candidates.length >= maxCandidates) break;
+  }
+
+  return candidates.slice(0, maxCandidates);
 }
 
 /**
  * Creates a GeoJSON Polygon approximating a circle of `radiusMeters` around `center`.
- * Used by MapLibre GL to render the search radius ring.
  */
 export function createCircleGeoJson(
   center: Coordinates,

@@ -3,12 +3,13 @@ import { haversineMeters } from './geo';
 
 const ROAD_DETOUR_FACTOR = 1.28;
 const AVG_SPEED_MPS: Record<TransportMode, number> = {
-  driving: 7.2, // ~26 km/h urban Vietnam motorbike/car realistic speed
+  motorcycle: 7.4, // ~26.5 km/h realistic Vietnam urban motorbike speed
+  car: 6.2, // ~22.3 km/h realistic Vietnam urban car speed
   foot: 1.32, // ~4.75 km/h walking speed
 };
 
 /**
- * Estimates road distance and travel time when live routing isn't available yet.
+ * Estimates road distance and travel time before live routing completes.
  */
 export function estimateLeg(
   participant: Participant,
@@ -16,9 +17,10 @@ export function estimateLeg(
   mode: TransportMode,
 ): RouteLeg {
   const start = participant.coords ?? target;
+  const speed = AVG_SPEED_MPS[mode] ?? AVG_SPEED_MPS.motorcycle;
   const straightMeters = haversineMeters(start, target);
   const distanceMeters = Math.round(straightMeters * ROAD_DETOUR_FACTOR);
-  const durationSeconds = Math.max(60, Math.round(distanceMeters / AVG_SPEED_MPS[mode]));
+  const durationSeconds = Math.max(60, Math.round(distanceMeters / speed));
 
   return {
     participantId: participant.id,
@@ -34,30 +36,42 @@ export function estimateLeg(
   };
 }
 
-/**
- * Computes fairness score (0-100) from travel durations of all participants.
- * Higher score = smaller spread and lower imbalance relative to average travel time.
- */
-export function computeFairnessScore(durationsSeconds: number[]): number {
-  if (durationsSeconds.length <= 1) return 100;
-
-  const min = Math.min(...durationsSeconds);
-  const max = Math.max(...durationsSeconds);
-  const avg = durationsSeconds.reduce((s, v) => s + v, 0) / durationsSeconds.length;
-
-  if (avg <= 1) return 100;
+function imbalancePenalty(values: number[], absoluteUnitScale: number): number {
+  if (values.length <= 1) return 0;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const avg = values.reduce((s, v) => s + v, 0) / values.length;
+  if (avg <= 1e-6) return 0;
 
   const spread = max - min;
-  const variance =
-    durationsSeconds.reduce((sum, d) => sum + Math.pow(d - avg, 2), 0) / durationsSeconds.length;
+  const variance = values.reduce((sum, v) => sum + Math.pow(v - avg, 2), 0) / values.length;
   const stdDev = Math.sqrt(variance);
 
-  // Combine relative standard deviation and absolute spread penalty
-  const relativePenalty = (stdDev / avg) * 65;
-  const absoluteSpreadPenalty = Math.min(35, (spread / 60) * 1.4);
+  const relativePenalty = (stdDev / avg) * 58;
+  const absolutePenalty = Math.min(35, (spread / absoluteUnitScale) * 1.4);
+  return relativePenalty + absolutePenalty;
+}
 
-  const raw = 100 - relativePenalty - absoluteSpreadPenalty;
-  return Math.round(Math.max(15, Math.min(100, raw)));
+/**
+ * Unified Fairness Score (0-100) accounting for travel time and (when supplied) road distance.
+ * Matches the midpoint optimizer so rankings and midpoint selection always agree.
+ */
+export function computeFairnessScore(
+  durationsSeconds: number[],
+  distancesMeters?: number[],
+): number {
+  if (durationsSeconds.length <= 1) return 100;
+
+  const timePenalty = imbalancePenalty(durationsSeconds, 60); // 1 min scale
+
+  let combinedPenalty = timePenalty;
+  if (distancesMeters && distancesMeters.length === durationsSeconds.length) {
+    // 450m ~ 1 min urban travel; blend 55% time fairness + 45% distance fairness
+    const distPenalty = imbalancePenalty(distancesMeters, 450);
+    combinedPenalty = timePenalty * 0.55 + distPenalty * 0.45;
+  }
+
+  return Math.round(Math.max(15, Math.min(100, 100 - combinedPenalty)));
 }
 
 export function buildVenueMetrics(
@@ -66,13 +80,14 @@ export function buildVenueMetrics(
   midpointCoords: Coordinates,
 ): VenueMetrics {
   const durations = legs.map((l) => l.durationSeconds);
+  const distances = legs.map((l) => l.distanceMeters);
   const totalDurationSeconds = durations.reduce((s, d) => s + d, 0);
   const minDurationSeconds = durations.length ? Math.min(...durations) : 0;
   const maxDurationSeconds = durations.length ? Math.max(...durations) : 0;
   const spreadSeconds = maxDurationSeconds - minDurationSeconds;
 
   return {
-    fairnessScore: computeFairnessScore(durations),
+    fairnessScore: computeFairnessScore(durations, distances),
     totalDurationSeconds,
     maxDurationSeconds,
     minDurationSeconds,

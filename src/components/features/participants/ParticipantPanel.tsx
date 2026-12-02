@@ -16,6 +16,7 @@ export interface ParticipantPanelProps {
   pickingParticipantId: string | null;
   isSearching: boolean;
   searchBias: Coordinates | null;
+  tomtomApiKey?: string;
   onToggleCollapse: () => void;
   onAdd: () => void;
   onRemove: (id: string) => void;
@@ -39,6 +40,7 @@ export function ParticipantPanel({
   pickingParticipantId,
   isSearching,
   searchBias,
+  tomtomApiKey,
   onToggleCollapse,
   onAdd,
   onRemove,
@@ -155,6 +157,7 @@ export function ParticipantPanel({
             canRemove={canRemove}
             isPickingOnMap={pickingParticipantId === person.id}
             searchBias={searchBias}
+            tomtomApiKey={tomtomApiKey}
             onUpdateName={onUpdateName}
             onUpdateAddressText={onUpdateAddressText}
             onSelectLocation={onSelectLocation}

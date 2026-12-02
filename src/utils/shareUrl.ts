@@ -77,9 +77,41 @@ export function decodeShareState(encoded: string): {
       color: getParticipantColor(idx),
     }));
 
+    const validCategories = new Set(['all', 'cafe', 'food', 'drinks', 'bar']);
+    const validStrategies = new Set(['fair-route', 'geometric']);
+    const validSorts = new Set(['fairness', 'total-time', 'distance']);
+    const validRadii = new Set([500, 1000, 2000, 3000]);
+
+    const rawFilters = parsed.f as Record<string, unknown> | undefined;
+    const sanitizedFilters: Partial<FilterState> = {};
+
+    if (rawFilters) {
+      if (typeof rawFilters.category === 'string' && validCategories.has(rawFilters.category)) {
+        sanitizedFilters.category = rawFilters.category as FilterState['category'];
+      }
+      if (typeof rawFilters.radiusMeters === 'number' && validRadii.has(rawFilters.radiusMeters)) {
+        sanitizedFilters.radiusMeters = rawFilters.radiusMeters;
+      }
+      if (rawFilters.transportMode === 'driving' || rawFilters.transportMode === 'motorcycle') {
+        sanitizedFilters.transportMode = 'motorcycle';
+      } else if (rawFilters.transportMode === 'car' || rawFilters.transportMode === 'foot') {
+        sanitizedFilters.transportMode = rawFilters.transportMode;
+      }
+      if (
+        typeof rawFilters.midpointStrategy === 'string' &&
+        validStrategies.has(rawFilters.midpointStrategy)
+      ) {
+        sanitizedFilters.midpointStrategy =
+          rawFilters.midpointStrategy as FilterState['midpointStrategy'];
+      }
+      if (typeof rawFilters.sortBy === 'string' && validSorts.has(rawFilters.sortBy)) {
+        sanitizedFilters.sortBy = rawFilters.sortBy as FilterState['sortBy'];
+      }
+    }
+
     return {
       participants,
-      filters: parsed.f,
+      filters: sanitizedFilters,
       selectedVenueId: parsed.v,
     };
   } catch {
@@ -106,7 +138,7 @@ export function buildShareSummaryText(
   selectedVenue: Venue | null,
   shareUrl: string,
 ): string {
-  const lines: string[] = ['WHERE WE MEET — Gợi ý điểm hẹn công bằng', ''];
+  const lines: string[] = ['WHERE WE MEET — Gợi ý quán ở giữa', ''];
 
   if (selectedVenue) {
     lines.push(`Quán đề xuất: ${selectedVenue.name}`);
@@ -114,9 +146,9 @@ export function buildShareSummaryText(
       lines.push(`Địa chỉ: ${selectedVenue.address}`);
     }
     lines.push(
-      `Độ công bằng: ${selectedVenue.metrics.fairnessScore}/100 (chênh lệch tối đa ${formatDuration(selectedVenue.metrics.spreadSeconds)})`,
+      `Cách tâm giữa: ${formatDistance(selectedVenue.metrics.distanceToMidpointMeters)}`,
     );
-    lines.push('Thời gian ước tính từng thành viên:');
+    lines.push('Quãng đường & thời gian từng thành viên:');
     for (const leg of selectedVenue.metrics.legs) {
       lines.push(
         `  - ${leg.participantName}: ${formatDuration(leg.durationSeconds)} (${formatDistance(leg.distanceMeters)})`,
@@ -126,10 +158,10 @@ export function buildShareSummaryText(
       `Google Maps: ${buildGoogleMapsPlaceUrl(selectedVenue.name, selectedVenue.coords, selectedVenue.googleMapsUri)}`,
     );
   } else if (venues.length > 0) {
-    lines.push('Top quán quanh điểm hẹn:');
+    lines.push('Top quán quanh điểm giữa:');
     venues.slice(0, 5).forEach((venue, index) => {
       lines.push(
-        `${index + 1}. ${venue.name} — Công bằng ${venue.metrics.fairnessScore}/100 | ${buildGoogleMapsPlaceUrl(venue.name, venue.coords, venue.googleMapsUri)}`,
+        `${index + 1}. ${venue.name} (cách tâm ${formatDistance(venue.metrics.distanceToMidpointMeters)}) | ${buildGoogleMapsPlaceUrl(venue.name, venue.coords, venue.googleMapsUri)}`,
       );
     });
   }

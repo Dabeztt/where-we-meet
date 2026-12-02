@@ -27,16 +27,21 @@ import { MapStage } from './components/features/map/MapStage';
 import { ShareModal } from './components/features/share/ShareModal';
 import { SettingsModal } from './components/features/settings/SettingsModal';
 
-const STORAGE_KEY_API = 'wwm_google_api_key';
+const STORAGE_KEY_TOMTOM = 'wwm_tomtom_api_key';
+const STORAGE_KEY_GOOGLE = 'wwm_google_api_key';
 const STORAGE_KEY_SOURCE = 'wwm_data_source';
-const ENV_GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
+
+const ENV_TOMTOM_KEY =
+  (import.meta.env.VITE_TOMTOM_API_KEY as string | undefined)?.trim() ?? '';
+const ENV_GOOGLE_KEY =
+  (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
 
 const DEFAULT_FILTERS: FilterState = {
   category: 'all',
   radiusMeters: 1000,
-  transportMode: 'driving',
+  transportMode: 'motorcycle',
   midpointStrategy: 'fair-route',
-  sortBy: 'fairness',
+  sortBy: 'distance',
 };
 
 function readInitialUrlState() {
@@ -54,9 +59,17 @@ export function App() {
     ...(initialShared?.filters ?? {}),
   }));
 
+  const [tomtomApiKey, setTomtomApiKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY_TOMTOM) || ENV_TOMTOM_KEY;
+    } catch {
+      return ENV_TOMTOM_KEY;
+    }
+  });
+
   const [googleApiKey, setGoogleApiKey] = useState<string>(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY_API) || ENV_GOOGLE_KEY;
+      return localStorage.getItem(STORAGE_KEY_GOOGLE) || ENV_GOOGLE_KEY;
     } catch {
       return ENV_GOOGLE_KEY;
     }
@@ -65,11 +78,15 @@ export function App() {
   const [dataSource, setDataSource] = useState<DataSource>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_SOURCE);
-      if (saved === 'google' || saved === 'osm') return saved;
-      return ENV_GOOGLE_KEY ? 'google' : 'osm';
+      if (saved === 'google' && (localStorage.getItem(STORAGE_KEY_GOOGLE) || ENV_GOOGLE_KEY)) {
+        return 'google';
+      }
+      if (saved === 'tomtom') return 'tomtom';
     } catch {
-      return ENV_GOOGLE_KEY ? 'google' : 'osm';
+      // Ignore storage access issues
     }
+    if (!ENV_TOMTOM_KEY && ENV_GOOGLE_KEY) return 'google';
+    return 'tomtom';
   });
 
   const [mobilePane, setMobilePane] = useState<MobilePane>('panel');
@@ -78,6 +95,8 @@ export function App() {
   const [isParticipantsCollapsed, setIsParticipantsCollapsed] = useState(false);
   const [hoveredVenueId, setHoveredVenueId] = useState<string | null>(null);
   const [isResolvingTyped, setIsResolvingTyped] = useState(false);
+
+  const activeTomTomKeyForGeocode = tomtomApiKey;
 
   const {
     participants,
@@ -109,9 +128,8 @@ export function App() {
     loadRoutesForVenue,
     clearSelection,
     resetSearch,
-  } = useMeetingSearch(filters);
+  } = useMeetingSearch(filters, participants);
 
-  // Ready participants = either already geocoded OR user typed >= 2 chars (will auto-geocode on submit)
   const readyCount = useMemo(
     () =>
       participants.filter((p) => p.coords !== null || p.address.trim().length >= 2).length,
@@ -120,17 +138,16 @@ export function App() {
 
   const handleSelectVenue = useCallback(
     (venue: Venue) => {
-      void loadRoutesForVenue(venue, validParticipants, filters.transportMode);
+      void loadRoutesForVenue(venue, validParticipants, filters.transportMode, tomtomApiKey);
       if (window.innerWidth <= 960) {
         setMobilePane('map');
       }
     },
-    [loadRoutesForVenue, validParticipants, filters.transportMode],
+    [loadRoutesForVenue, validParticipants, filters.transportMode, tomtomApiKey],
   );
 
   const { isShuffling, highlightedVenueId, triggerShuffle } = useVenueShuffle(handleSelectVenue);
 
-  // Auto-run search if opened from a shared URL (?s=...)
   const didBootSharedRef = useRef(false);
   useEffect(() => {
     if (didBootSharedRef.current) return;
@@ -139,11 +156,12 @@ export function App() {
       setIsParticipantsCollapsed(true);
       void runSearch(initialShared.participants, filters, {
         dataSource,
+        tomtomApiKey,
         googleApiKey,
         preselectVenueId: initialShared.selectedVenueId ?? null,
       });
     }
-  }, [initialShared, filters, dataSource, googleApiKey, runSearch]);
+  }, [initialShared, filters, dataSource, tomtomApiKey, googleApiKey, runSearch]);
 
   const searchBias = useMemo(() => {
     const coords = validParticipants.map((p) => p.coords!).filter(Boolean);
@@ -171,16 +189,12 @@ export function App() {
       if (!pickingParticipantId) return;
       const targetId = pickingParticipantId;
       setParticipantLocation(targetId, `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`, coords);
-      const readable = await reverseGeocode(coords);
+      const readable = await reverseGeocode(coords, activeTomTomKeyForGeocode);
       setParticipantLocation(targetId, readable, coords);
     },
-    [pickingParticipantId, setParticipantLocation],
+    [pickingParticipantId, setParticipantLocation, activeTomTomKeyForGeocode],
   );
 
-  /**
-   * Auto-geocodes any participant row where the user typed an address
-   * without clicking the autocomplete dropdown, then executes the midpoint search.
-   */
   const resolveAndSearch = useCallback(
     async (nextFilters: FilterState, sourceList: Participant[] = participants) => {
       const needsGeocode = sourceList.filter(
@@ -194,7 +208,12 @@ export function App() {
         try {
           const updates = await Promise.all(
             needsGeocode.map(async (person) => {
-              const matches = await searchAddress(person.address, searchBias);
+              const matches = await searchAddress(
+                person.address,
+                searchBias,
+                undefined,
+                activeTomTomKeyForGeocode,
+              );
               return { id: person.id, match: matches[0] ?? null };
             }),
           );
@@ -219,18 +238,27 @@ export function App() {
         setIsParticipantsCollapsed(true);
       }
 
-      await runSearch(resolvedList, nextFilters, { dataSource, googleApiKey });
+      await runSearch(resolvedList, nextFilters, { dataSource, tomtomApiKey, googleApiKey });
     },
-    [participants, searchBias, setParticipantLocation, runSearch, dataSource, googleApiKey],
+    [
+      participants,
+      searchBias,
+      activeTomTomKeyForGeocode,
+      setParticipantLocation,
+      runSearch,
+      dataSource,
+      tomtomApiKey,
+      googleApiKey,
+    ],
   );
 
   const handleApplyPreset = useCallback(
     (preset: PresetGroup) => {
       const nextMembers = applyPreset(preset);
       setIsParticipantsCollapsed(true);
-      void runSearch(nextMembers, filters, { dataSource, googleApiKey });
+      void runSearch(nextMembers, filters, { dataSource, tomtomApiKey, googleApiKey });
     },
-    [applyPreset, runSearch, filters, dataSource, googleApiKey],
+    [applyPreset, runSearch, filters, dataSource, tomtomApiKey, googleApiKey],
   );
 
   const handleClearAll = useCallback(() => {
@@ -246,8 +274,11 @@ export function App() {
   const handleChangeCategory = (category: VenueCategory) => {
     const next = { ...filters, category };
     setFilters(next);
-    if (dataSource === 'google' && googleApiKey.trim() && midpoint && validParticipants.length >= 2) {
-      void runSearch(participants, next, { dataSource, googleApiKey });
+    const shouldRefetch =
+      (dataSource === 'tomtom' && Boolean(tomtomApiKey.trim())) ||
+      (dataSource === 'google' && Boolean(googleApiKey.trim()));
+    if (shouldRefetch && midpoint && validParticipants.length >= 2) {
+      void runSearch(participants, next, { dataSource, tomtomApiKey, googleApiKey });
     }
   };
 
@@ -259,7 +290,7 @@ export function App() {
     const next = { ...filters, radiusMeters };
     setFilters(next);
     if (midpoint && validParticipants.length >= 2) {
-      void runSearch(participants, next, { dataSource, googleApiKey });
+      void runSearch(participants, next, { dataSource, tomtomApiKey, googleApiKey });
     }
   };
 
@@ -267,7 +298,7 @@ export function App() {
     const next = { ...filters, transportMode };
     setFilters(next);
     if (midpoint && validParticipants.length >= 2) {
-      void runSearch(participants, next, { dataSource, googleApiKey });
+      void runSearch(participants, next, { dataSource, tomtomApiKey, googleApiKey });
     }
   };
 
@@ -275,29 +306,42 @@ export function App() {
     const next = { ...filters, midpointStrategy };
     setFilters(next);
     if (midpoint && validParticipants.length >= 2) {
-      void runSearch(participants, next, { dataSource, googleApiKey });
+      void runSearch(participants, next, { dataSource, tomtomApiKey, googleApiKey });
     }
   };
 
-  const handleSaveSettings = (nextSource: DataSource, nextKey: string) => {
+  const handleSaveSettings = (
+    nextSource: DataSource,
+    nextTomTomKey: string,
+    nextGoogleKey: string,
+  ) => {
     setDataSource(nextSource);
-    setGoogleApiKey(nextKey);
+    setTomtomApiKey(nextTomTomKey);
+    setGoogleApiKey(nextGoogleKey);
     try {
       localStorage.setItem(STORAGE_KEY_SOURCE, nextSource);
-      localStorage.setItem(STORAGE_KEY_API, nextKey);
+      localStorage.setItem(STORAGE_KEY_TOMTOM, nextTomTomKey);
+      localStorage.setItem(STORAGE_KEY_GOOGLE, nextGoogleKey);
     } catch {
       // Ignore storage errors
     }
     if (midpoint && validParticipants.length >= 2) {
       void runSearch(participants, filters, {
         dataSource: nextSource,
-        googleApiKey: nextKey,
+        tomtomApiKey: nextTomTomKey,
+        googleApiKey: nextGoogleKey,
       });
     }
   };
 
   const activeSourceLabel =
-    dataSource === 'google' && googleApiKey ? 'Google Places' : 'OpenStreetMap';
+    dataSource === 'google'
+      ? googleApiKey
+        ? 'Google Places'
+        : 'Chưa có Google Key'
+      : tomtomApiKey
+        ? 'TomTom Places'
+        : 'Chưa có TomTom Key';
 
   return (
     <>
@@ -326,6 +370,7 @@ export function App() {
               pickingParticipantId={pickingParticipantId}
               isSearching={isLoadingSearch || isResolvingTyped}
               searchBias={searchBias}
+              tomtomApiKey={activeTomTomKeyForGeocode}
               onToggleCollapse={() => setIsParticipantsCollapsed((prev) => !prev)}
               onAdd={addParticipant}
               onRemove={removeParticipant}
@@ -403,10 +448,11 @@ export function App() {
       />
 
       <SettingsModal
-        key={`${dataSource}-${googleApiKey}-${settingsOpen ? 'open' : 'closed'}`}
+        key={`${dataSource}-${tomtomApiKey}-${googleApiKey}-${settingsOpen ? 'open' : 'closed'}`}
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         dataSource={dataSource}
+        tomtomApiKey={tomtomApiKey}
         googleApiKey={googleApiKey}
         onSave={handleSaveSettings}
       />
